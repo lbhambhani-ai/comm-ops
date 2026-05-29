@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Live Logs{% endblock %}
+{% block page_title %}Live Logs{% endblock %}
+{% block page_subtitle %}Real-time stream from all active pipeline runs{% endblock %}
+
+{% block content %}
+<div class="glass" style="border-radius:20px;padding:28px;" x-data="{
+  lines: [],
+  paused: false,
+  filter: 'all',
+  connect() {
+    const src = new EventSource('/api/logs/stream');
+    src.onmessage = (e) => {
+      if (this.paused) return;
+      const log = JSON.parse(e.data);
+      const ts = log.timestamp ? log.timestamp.substring(0,19).replace('T',' ') : '';
+      this.lines.push({ ts, level: log.level || 'info', msg: log.message, run_id: log.run_id });
+      this.lines = this.lines.slice(-500);
+      this.$nextTick(() => {
+        const el = this.$refs.term;
+        if (el) el.scrollTop = el.scrollHeight;
+      });
+    };
+  },
+  get filtered() {
+    if (this.filter === 'all') return this.lines;
+    return this.lines.filter(l => l.level === this.filter);
+  }
+}" x-init="connect()">
+
+  <!-- Controls -->
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <!-- Connection dot -->
+      <div style="width:8px;height:8px;border-radius:50%;background:#34d399;animation:pulse-dot 1.4s ease-in-out infinite;flex-shrink:0;"></div>
+      <span style="font-size:0.78rem;color:#64748b;">Connected · <span style="color:#94a3b8;" x-text="lines.length + ' events'"></span></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <!-- Filter pills -->
+      <div style="display:flex;gap:4px;">
+        {% for level in ['all','info','warning','error'] %}
+        <button @click="filter='{{ level }}'" :style="filter==='{{ level }}' ? 'background:rgba(99,102,241,0.2);border-color:rgba(99,102,241,0.5);color:#a5b4fc;' : ''" style="font-size:0.7rem;padding:5px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);color:#64748b;cursor:pointer;transition:all 0.2s;text-transform:capitalize;">{{ level }}</button>
+        {% endfor %}
+      </div>
+      <button @click="paused = !paused" style="font-size:0.75rem;padding:6px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);color:#94a3b8;cursor:pointer;" x-text="paused ? '▶ Resume' : '⏸ Pause'"></button>
+      <button @click="lines=[]" style="font-size:0.75rem;padding:6px 14px;border-radius:8px;border:1px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.05);color:#f87171;cursor:pointer;">Clear</button>
+    </div>
+  </div>
+
+  <!-- Terminal -->
+  <div class="terminal" style="height:560px;" x-ref="term">
+    <template x-if="lines.length === 0">
+      <div>
+        <span style="color:#4b5563;">$ waiting for events — runs will appear here in real time...</span>
+        <span style="animation:blink 1s step-end infinite;color:#6366f1;">█</span>
+      </div>
+    </template>
+    <template x-for="(line, i) in filtered" :key="i">
+      <div style="display:flex;gap:0;">
+        <span class="log-ts" x-text="line.ts" style="flex-shrink:0;min-width:160px;"></span>
+        <span style="color:#4b5563;margin-right:8px;flex-shrink:0;" x-text="'[' + (line.run_id||'').substring(0,8) + ']'"></span>
+        <span :class="{
+          'log-info':  line.level==='info',
+          'log-warn':  line.level==='warning',
+          'log-error': line.level==='error'
+        }" x-text="line.msg" style="word-break:break-word;"></span>
+      </div>
+    </template>
+  </div>
+</div>
+<style>
+@keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0; } }
+</style>
+{% endblock %}

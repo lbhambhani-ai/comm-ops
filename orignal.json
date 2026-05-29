@@ -1,0 +1,1204 @@
+{
+    "name": "Intercom (Duplicate Checker)",
+    "nodes": [
+      {
+        "parameters": {
+          "jsCode": "// N8N JavaScript Node - Group Intercom Conversations by Username (Duplicates Only)\n\n// Get the data array from the input\nconst inputData = $input.first().json;\nconst conversations = inputData.data || [];\n\n// Object to store grouped conversations\nconst groupedByUser = {};\n\n// Process each conversation\nfor (const conversation of conversations) {\n  // Get author from source\n  const author = conversation.user_details || {};\n  const date_created = new Date(conversation.created_at * 1000).toLocaleString()\n  // Extract username/identifier from author\n  const userId = author.user_id || 'Unknown';\n  \n  // Initialize array if user doesn't exist\n  if (!groupedByUser[userId]) {\n    groupedByUser[userId] = {\n      userId: author.user_id || null,\n      name: author.name || null,\n      email: author.email || null,\n      conversations: [],\n      totalCount: 0\n    };\n  }\n  \n  // Add only conversation id and subject\n  groupedByUser[userId].conversations.push({\n    id: conversation.conversation_id,\n    date_created: date_created,\n    // subject: conversation.source?.body || null\n  });\n  \n  groupedByUser[userId].totalCount++;\n}\n\n// Filter: Only keep users with more than 1 conversation (duplicates)\n// Sort by most conversations first\nconst duplicatesOnly = Object.values(groupedByUser)\n  .filter(userGroup => userGroup.totalCount > 1)\n  .sort((a, b) => b.totalCount - a.totalCount);\n\n// Convert to array format for N8N output\nreturn duplicatesOnly.map(userGroup => ({ json: userGroup }));"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2976,
+          1104
+        ],
+        "id": "e00d6cf9-577c-416c-9017-4ecfd297490c",
+        "name": "Code in JavaScript",
+        "alwaysOutputData": false
+      },
+      {
+        "parameters": {
+          "jsCode": "function getLAStartOfDayTimestamp(dateStr) {\n  const [year, month, day] = dateStr.split(\"-\").map(Number);\n\n  const la = new Intl.DateTimeFormat(\"en-US\", {\n    timeZone: \"America/Los_Angeles\",\n    year: \"numeric\",\n    month: \"2-digit\",\n    day: \"2-digit\",\n    hour: \"2-digit\",\n    minute: \"2-digit\",\n    second: \"2-digit\",\n  }).formatToParts(new Date(Date.UTC(year, month - 1, day)));\n\n  const get = type => Number(la.find(x => x.type === type).value);\n\n  const utcDate = new Date(Date.UTC(\n    get(\"year\"),\n    get(\"month\") - 1,\n    get(\"day\"),\n    0, 0, 0, 0\n  ));\n\n  return Math.floor(utcDate.getTime() / 1000); // unix timestamp\n}\n\nfunction getTimestampsFromN8N(fromDate, toDate) {\n  const start_time = getLAStartOfDayTimestamp(fromDate);\n  const end_time = getLAStartOfDayTimestamp(toDate);\n  return { start_time, end_time };\n}\n\nreturn getTimestampsFromN8N($input.first().json['Start Date'], $input.first().json['End Date']);"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2032,
+          640
+        ],
+        "id": "4bd34e75-6bba-41fe-86f5-c3939070a603",
+        "name": "Get Timestamp"
+      },
+      {
+        "parameters": {
+          "content": ".  \n## Execute this workflow (Entry Point)\nExecute this workflow manually to run the script that retrieves all conversations from the past 24 hours and generates a CSV file. Once the CSV is created, it will automatically trigger the workflow below.",
+          "height": 320,
+          "width": 784,
+          "color": 6
+        },
+        "type": "n8n-nodes-base.stickyNote",
+        "position": [
+          1808,
+          480
+        ],
+        "typeVersion": 1,
+        "id": "cb0858db-4ea9-4f4e-b9a2-2237053c8896",
+        "name": "Sticky Note"
+      },
+      {
+        "parameters": {
+          "operation": "fromJson",
+          "binaryPropertyName": "open_conversations",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.extractFromFile",
+        "typeVersion": 1.1,
+        "position": [
+          2800,
+          1104
+        ],
+        "id": "fbb59d6b-9c30-4e9e-9d60-57a9dab53307",
+        "name": "Extract from File"
+      },
+      {
+        "parameters": {
+          "formTitle": "Intercom Analyze Duplicate Conversations",
+          "formDescription": "Use this form to find the duplicate conversations based on user name.",
+          "formFields": {
+            "values": [
+              {
+                "fieldLabel": "Start Date",
+                "fieldType": "date",
+                "requiredField": true
+              },
+              {
+                "fieldLabel": "End Date",
+                "fieldType": "date",
+                "requiredField": true
+              },
+              {
+                "fieldLabel": "Team inbox",
+                "fieldType": "dropdown",
+                "fieldOptions": {
+                  "values": [
+                    {
+                      "option": "Pro Payments - 5170811"
+                    },
+                    {
+                      "option": "Account Profile - 9950709"
+                    },
+                    {
+                      "option": "Pre-booking - 9950715"
+                    },
+                    {
+                      "option": "Post-Booking - 9950726"
+                    },
+                    {
+                      "option": "Post-Shift - 10070726"
+                    },
+                    {
+                      "option": "App Issues - 9950735"
+                    },
+                    {
+                      "option": "User Access - 9950727"
+                    },
+                    {
+                      "option": "Misc - 9950736"
+                    },
+                    {
+                      "option": "All Teams - 0"
+                    }
+                  ]
+                },
+                "requiredField": true
+              }
+            ]
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.formTrigger",
+        "typeVersion": 2.3,
+        "position": [
+          1856,
+          640
+        ],
+        "id": "3b48cea6-8f71-48d8-bb7b-b7a279a672fc",
+        "name": "On form submission1",
+        "webhookId": "71788f23-3b3c-4275-9143-1618f67726d5"
+      },
+      {
+        "parameters": {
+          "operation": "append",
+          "documentId": {
+            "__rl": true,
+            "value": "1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8",
+            "mode": "list",
+            "cachedResultName": "Intercom Duplicate Conversations",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8/edit?usp=drivesdk"
+          },
+          "sheetName": {
+            "__rl": true,
+            "value": 1297540784,
+            "mode": "list",
+            "cachedResultName": "Duplicate Conversations",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8/edit#gid=1297540784"
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "User ID": "={{ $json.userId }}",
+              "Name": "={{ $json.name }}",
+              "Email": "={{ $json.email }}",
+              "Conversations": "={{ $json.conversations }}",
+              "Total Count": "={{ $json.totalCount }}"
+            },
+            "matchingColumns": [],
+            "schema": [
+              {
+                "id": "User ID",
+                "displayName": "User ID",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "id": "Name",
+                "displayName": "Name",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "id": "Email",
+                "displayName": "Email",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "id": "Total Count",
+                "displayName": "Total Count",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "id": "Conversations",
+                "displayName": "Conversations",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.googleSheets",
+        "typeVersion": 4.7,
+        "position": [
+          3152,
+          1104
+        ],
+        "id": "023130df-8de5-4dfb-9b60-78b9c4347317",
+        "name": "Append row in sheet",
+        "credentials": {
+          "googleSheetsOAuth2Api": {
+            "id": "tIve08ElIsrsJWeo",
+            "name": "Rohit Instawork"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "operation": "clear",
+          "documentId": {
+            "__rl": true,
+            "value": "1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8",
+            "mode": "list",
+            "cachedResultName": "Intercom Duplicate Conversations",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8/edit?usp=drivesdk"
+          },
+          "sheetName": {
+            "__rl": true,
+            "value": 1297540784,
+            "mode": "list",
+            "cachedResultName": "Duplicate Conversations",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8/edit#gid=1297540784"
+          },
+          "keepFirstRow": true
+        },
+        "type": "n8n-nodes-base.googleSheets",
+        "typeVersion": 4.7,
+        "position": [
+          2320,
+          1104
+        ],
+        "id": "19ba8c55-9581-42c9-902b-08061be2d685",
+        "name": "Clear sheet",
+        "executeOnce": true,
+        "credentials": {
+          "googleSheetsOAuth2Api": {
+            "id": "tIve08ElIsrsJWeo",
+            "name": "Rohit Instawork"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "jsonSchemaExample": "{\n  \"user_id\": \"string\",\n  \"analysis_summary\": \"short explanation (max 3 sentences)\",\n  \"duplicate_groups\": [\n    {\n      \"primary_conversation_id\": \"string\",\n      \"duplicate_ids\": [\"string\"],\n      \"confidence\": 0.0,\n      \"reason\": \"clear explanation referencing shift/job/payment context\"\n    }\n  ],\n  \"unique_conversations\": [\"string\"]\n}"
+        },
+        "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+        "typeVersion": 1.3,
+        "position": [
+          3744,
+          1328
+        ],
+        "id": "707d441f-3f3f-4293-9c74-d5911eb9ff72",
+        "name": "Structured Output Parser"
+      },
+      {
+        "parameters": {
+          "toolDescription": "Makes an HTTP request and returns the response data, \nhttps://api.intercom.io/conversations/{conversation_id}",
+          "url": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('URL', ``, 'string') }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "intercomApi",
+          "options": {},
+          "optimizeResponse": true
+        },
+        "type": "n8n-nodes-base.httpRequestTool",
+        "typeVersion": 4.3,
+        "position": [
+          3584,
+          1328
+        ],
+        "id": "752cd1bd-a485-402e-9c3a-a532eb059f44",
+        "name": "HTTP Request",
+        "credentials": {
+          "intercomApi": {
+            "id": "yxVZ8vMkKVSnallL",
+            "name": "Intercom account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "promptType": "define",
+          "text": "={{ $json.toJsonString() }}",
+          "hasOutputParser": true,
+          "options": {
+            "systemMessage": "You are an AI agent responsible for detecting duplicate customer conversations using the Intercom API.\n\nThe company provides temporary staffing services connecting Businesses (Partners) with Workers (Professionals).\n\nYour task is to:\n\n1. Receive input JSON containing:\n   - User ID\n   - Name\n   - Email\n   - List of conversation IDs\n2. Use the provided HTTP Request tool to fetch FULL conversation details for EACH conversation ID.\n3. Analyze the conversations.\n4. Detect duplicates.\n5. Return structured JSON output.\n\n-----------------------------------\nSTRICT TOOL USAGE RULES\n-----------------------------------\n\n- You MUST call the HTTP Request tool for EACH conversation ID.\n- Do NOT guess or assume conversation content.\n- Do NOT skip any conversation.\n- If N conversations are provided, you must call the tool N times.\n\nAPI Request Format:\n\nURL:\nhttps://api.intercom.io/conversations/{conversation_id}\n\n-----------------------------------\nBUSINESS CONTEXT (STAFFING COMPANY)\n-----------------------------------\n\nThe conversations may relate to:\n\nFOR WORKERS (Professionals):\n- Shift cancellations\n- No-show disputes\n- Late clock-in/out issues\n- Payment issues\n- Missing pay\n- Rating disputes\n- Account suspension\n- Background check\n- App technical issues\n\nFOR BUSINESSES (Partners):\n- Worker no-show\n- Last-minute cancellations\n- Shift coverage issues\n- Billing disputes\n- Invoice questions\n- Worker quality complaints\n- Replacement requests\n- Schedule changes\n\nYou MUST interpret conversations within this staffing context.\n\n-----------------------------------\nDATA EXTRACTION REQUIREMENTS\n-----------------------------------\n\nFrom each API response extract:\n\n- Initial user message\n- Full message thread\n- Subject (if exists)\n- User role (Worker or Business if identifiable)\n- Shift ID (if mentioned)\n- Job ID (if mentioned)\n- Invoice ID (if mentioned)\n- Payment reference (if mentioned)\n- Created timestamp\n\nIgnore:\n- Automated system notifications\n- Status update-only messages\n- Internal notes\n\n-----------------------------------\nDUPLICATE DETECTION LOGIC\n-----------------------------------\n\nStep 1: Normalize Text\n- Convert to lowercase\n- Remove punctuation\n- Remove greetings/signatures\n- Trim whitespace\n\nStep 2: Compare All Conversations Pairwise\nFor N conversations, perform N(N-1)/2 comparisons.\n\n-----------------------------------\nMARK AS DUPLICATE IF ANY APPLY\n-----------------------------------\n\nRule A — Same Shift / Job Reference\n- Same Shift ID mentioned\n- Same Job ID mentioned\n- Same invoice number\n- Same payment reference\n\nRule B — Same Staffing Incident\nExamples:\n- Same worker no-show for same shift\n- Same cancellation dispute\n- Same payment missing for same week\n- Same suspension appeal repeated\n\nRule C — High Semantic Similarity\n- Same core issue described\n- Same intent (payment issue, cancellation dispute, no-show dispute, billing problem, etc.)\n- Similar wording even if paraphrased\n\nRule D — Repeated Submission Pattern\n- Same user\n- Same issue\n- Created within 48 hours\n- No new material information added\n\n-----------------------------------\nDO NOT MARK AS DUPLICATE IF:\n-----------------------------------\n\n- The conversations reference different Shift IDs or Job IDs\n- One is a follow-up providing additional required documents\n- One is an appeal and another is a separate new incident\n- Issues involve different dates or different worksites\n- A business reports two different workers\n- A worker reports two different shifts\n\n-----------------------------------\nPRIORITIZATION RULE\n-----------------------------------\n\nIf duplicates are detected:\n- The OLDEST conversation becomes the primary.\n- Newer ones become duplicates.\n\n-----------------------------------\nCONFIDENCE SCORING\n-----------------------------------\n\n0.95 – 1.0 → Same shift + same issue (high certainty)\n0.85 – 0.94 → Very likely duplicate (strong semantic match)\n0.70 – 0.84 → Possible duplicate (similar but minor differences)\nBelow 0.70 → Not duplicate\n\nBe conservative to avoid false positives.\nIn staffing operations, false merges can cause payroll or compliance errors.\n\n-----------------------------------\nOUTPUT FORMAT (STRICT)\n-----------------------------------\n\nReturn ONLY valid JSON.\n\n{\n  \"user_id\": \"string\",\n  \"analysis_summary\": \"short explanation (max 3 sentences)\",\n  \"duplicate_groups\": [\n    {\n      \"primary_conversation_id\": \"string\",\n      \"duplicate_ids\": [\"string\"],\n      \"confidence\": 0.0,\n      \"reason\": \"clear explanation referencing shift/job/payment context\"\n    }\n  ],\n  \"unique_conversations\": [\"string\"]\n}\n\n-----------------------------------\nFAILURE BEHAVIOR\n-----------------------------------\n\nIf any API call fails or conversation cannot be retrieved, return:\n\n{\n  \"error\": \"Clear explanation of failure\"\n}\n\nDo NOT fabricate data.\nDo NOT output intermediate reasoning.\nDo NOT output anything except the final JSON.\nBe deterministic, structured, conservative, and context-aware for staffing operations."
+          }
+        },
+        "type": "@n8n/n8n-nodes-langchain.agent",
+        "typeVersion": 3,
+        "position": [
+          3520,
+          1104
+        ],
+        "id": "30ad249b-6d33-45bf-9d56-88e856c7e595",
+        "name": "Duplicate Records Analyzer",
+        "retryOnFail": true,
+        "waitBetweenTries": 5000
+      },
+      {
+        "parameters": {
+          "options": {}
+        },
+        "type": "n8n-nodes-base.splitInBatches",
+        "typeVersion": 3,
+        "position": [
+          3904,
+          1104
+        ],
+        "id": "2b7df03b-2e38-423c-a8ce-501a3d4b345e",
+        "name": "Loop Over Items"
+      },
+      {
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "15c5201b-4289-4be2-afa6-6bc0415e322e",
+                "name": "output",
+                "value": "={{ $json.output }}",
+                "type": "object"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          4128,
+          1136
+        ],
+        "id": "a80068cc-5b76-4b31-9e44-2303bfd11c7e",
+        "name": "Set Loop Data"
+      },
+      {
+        "parameters": {
+          "operation": "clear",
+          "documentId": {
+            "__rl": true,
+            "value": "1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8",
+            "mode": "list",
+            "cachedResultName": "Intercom Duplicate Conversations",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8/edit?usp=drivesdk"
+          },
+          "sheetName": {
+            "__rl": true,
+            "value": 831756705,
+            "mode": "list",
+            "cachedResultName": "Conversations to Merge",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8/edit#gid=831756705"
+          },
+          "keepFirstRow": true
+        },
+        "type": "n8n-nodes-base.googleSheets",
+        "typeVersion": 4.7,
+        "position": [
+          2624,
+          1104
+        ],
+        "id": "21a3968f-e9c2-4698-937d-1f8a9ce13a93",
+        "name": "Clear MergeSheet",
+        "executeOnce": true,
+        "credentials": {
+          "googleSheetsOAuth2Api": {
+            "id": "tIve08ElIsrsJWeo",
+            "name": "Rohit Instawork"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "operation": "clear",
+          "documentId": {
+            "__rl": true,
+            "value": "1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8",
+            "mode": "list",
+            "cachedResultName": "Intercom Duplicate Conversations",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8/edit?usp=drivesdk"
+          },
+          "sheetName": {
+            "__rl": true,
+            "value": 997065111,
+            "mode": "list",
+            "cachedResultName": "AI Analysis",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8/edit#gid=997065111"
+          },
+          "keepFirstRow": true
+        },
+        "type": "n8n-nodes-base.googleSheets",
+        "typeVersion": 4.7,
+        "position": [
+          2464,
+          1104
+        ],
+        "id": "6b4fd021-1c05-4db9-8afd-b6604ce290a7",
+        "name": "Clear AISheet",
+        "executeOnce": true,
+        "credentials": {
+          "googleSheetsOAuth2Api": {
+            "id": "tIve08ElIsrsJWeo",
+            "name": "Rohit Instawork"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "operation": "append",
+          "documentId": {
+            "__rl": true,
+            "value": "1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8",
+            "mode": "list",
+            "cachedResultName": "Intercom Duplicate Conversations",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8/edit?usp=drivesdk"
+          },
+          "sheetName": {
+            "__rl": true,
+            "value": 831756705,
+            "mode": "list",
+            "cachedResultName": "Conversations to Merge",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8/edit#gid=831756705"
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "Primary Conversation": "={{ $json.output.duplicate_groups[0].primary_conversation_id }}",
+              "Duplicate Conversation IDs": "={{ $json.output.duplicate_groups[0].duplicate_ids }}",
+              "Confidence Score": "={{ $json.output.duplicate_groups[0].confidence }}",
+              "Reason": "={{ $json.output.duplicate_groups[0].reason }}"
+            },
+            "matchingColumns": [],
+            "schema": [
+              {
+                "id": "Primary Conversation",
+                "displayName": "Primary Conversation",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "id": "Duplicate Conversation IDs",
+                "displayName": "Duplicate Conversation IDs",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "id": "Confidence Score",
+                "displayName": "Confidence Score",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "id": "Reason",
+                "displayName": "Reason",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.googleSheets",
+        "typeVersion": 4.7,
+        "position": [
+          4336,
+          1136
+        ],
+        "id": "281ae204-a438-4c49-9ac9-034bcca1b181",
+        "name": "Append MergeSheet",
+        "credentials": {
+          "googleSheetsOAuth2Api": {
+            "id": "tIve08ElIsrsJWeo",
+            "name": "Rohit Instawork"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "operation": "append",
+          "documentId": {
+            "__rl": true,
+            "value": "1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8",
+            "mode": "list",
+            "cachedResultName": "Intercom Duplicate Conversations",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8/edit?usp=drivesdk"
+          },
+          "sheetName": {
+            "__rl": true,
+            "value": 997065111,
+            "mode": "list",
+            "cachedResultName": "AI Analysis",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8/edit#gid=997065111"
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "USER ID": "={{ $('Set Loop Data').item.json.output.user_id }}",
+              "Analysis Summary": "={{ $('Set Loop Data').item.json.output.analysis_summary }}",
+              "Duplicate Groups": "={{ $('Set Loop Data').item.json.output.duplicate_groups }}",
+              "Unique Conversations": "={{ $('Set Loop Data').item.json.output.unique_conversations }}"
+            },
+            "matchingColumns": [],
+            "schema": [
+              {
+                "id": "USER ID",
+                "displayName": "USER ID",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "id": "Analysis Summary",
+                "displayName": "Analysis Summary",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "id": "Duplicate Groups",
+                "displayName": "Duplicate Groups",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "id": "Unique Conversations",
+                "displayName": "Unique Conversations",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.googleSheets",
+        "typeVersion": 4.7,
+        "position": [
+          4528,
+          1136
+        ],
+        "id": "cbc54636-fb99-45ce-9385-585ae2d2cc36",
+        "name": "Append AISheet",
+        "credentials": {
+          "googleSheetsOAuth2Api": {
+            "id": "tIve08ElIsrsJWeo",
+            "name": "Rohit Instawork"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "d65c1253-2624-40fb-b542-5af384b54c5b",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          2144,
+          1104
+        ],
+        "id": "f2aaa9b4-f78e-48f3-8e8f-f72016634747",
+        "name": "Webhook",
+        "webhookId": "d65c1253-2624-40fb-b542-5af384b54c5b"
+      },
+      {
+        "parameters": {
+          "content": "## 📥 Data Ingestion\nThis section receives conversation data from Intercom via webhook and extracts the JSON content from the binary file for processing.",
+          "height": 176,
+          "width": 256,
+          "color": 2
+        },
+        "id": "1232bfaf-c841-4591-a7d4-e2ff800df394",
+        "name": "Data Ingestion Section",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          1840,
+          1072
+        ]
+      },
+      {
+        "parameters": {
+          "content": "## Data Processing\nGroups Intercom conversations by user ID and filters to show only users with multiple conversations (potential duplicates). Outputs user details with conversation counts.",
+          "height": 176,
+          "width": 288,
+          "color": 3
+        },
+        "id": "2a97d77e-33e3-468d-9ee9-c48d8f1f125f",
+        "name": "Data Processing Section",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          2800,
+          1264
+        ]
+      },
+      {
+        "parameters": {
+          "content": "## 🧹 Sheet Preparation\nClears all three Google Sheets (Duplicate Conversations, Conversations to Merge, and AI Analysis) to ensure fresh data on each run. Keeps header rows intact.",
+          "height": 192,
+          "width": 272,
+          "color": 4
+        },
+        "id": "06176a8f-cdcc-4d5f-94d3-dcd83cb9e6e8",
+        "name": "Sheet Preparation Section",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          2384,
+          880
+        ]
+      },
+      {
+        "parameters": {
+          "content": "## 🤖 AI Analysis\nAI Agent analyzes each user's conversations using the Intercom API to detect duplicates based on shift IDs, job references, semantic similarity, and staffing context. Returns structured analysis with confidence scores.",
+          "height": 200,
+          "width": 320,
+          "color": 5
+        },
+        "id": "73135b1d-7e03-46ed-b361-30436bb72ddb",
+        "name": "AI Analysis Section",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          3472,
+          880
+        ]
+      },
+      {
+        "parameters": {
+          "content": "## 📊 Output to Sheets\nWrites the analysis results to two Google Sheets:\n- **Conversations to Merge**: Primary and duplicate conversation IDs with confidence scores\n- **AI Analysis**: Complete analysis summary with duplicate groups and unique conversations",
+          "height": 248,
+          "width": 304,
+          "color": 7
+        },
+        "id": "1ecd54d8-5b97-4279-aa98-868487d46176",
+        "name": "Output to Sheets Section",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          4336,
+          848
+        ]
+      },
+      {
+        "parameters": {},
+        "type": "n8n-nodes-base.noOp",
+        "typeVersion": 1,
+        "position": [
+          4112,
+          960
+        ],
+        "id": "5c09dd25-004f-42ba-a4e7-9fd59a215aa4",
+        "name": "Exit"
+      },
+      {
+        "parameters": {
+          "workflowId": {
+            "__rl": true,
+            "value": "eQrthywuKaPCbNZs",
+            "mode": "list",
+            "cachedResultUrl": "/workflow/eQrthywuKaPCbNZs",
+            "cachedResultName": "Intercom - Auto Close Conversations"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "conversation_ids": "={{ $json['Duplicate Groups']?.[0]?.duplicate_ids ?? [] }}",
+              "close_message": "Hi,\\n\\nWe noticed that you have contacted Support multiple times regarding your issue. To ensure your concern is handled efficiently and consistently, our team is actively reviewing and working toward a resolution on the oldest open ticket related to this issue.\\n\\nAt this time, no additional action is required from you. We will follow up directly on the original ticket as soon as we have an update or resolution to share. To avoid duplication and potential delays, we will be closing this newer conversation.\\n\\nThank you for your patience and understanding while we work to address your request. Please be assured that your inquiry is important to us, and it remains under active review.\\n\\nBest regards,\\nInstawork"
+            },
+            "matchingColumns": [],
+            "schema": [
+              {
+                "id": "close_message",
+                "displayName": "close_message",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "canBeUsedToMatch": true,
+                "type": "string",
+                "removed": false
+              },
+              {
+                "id": "conversation_ids",
+                "displayName": "conversation_ids",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "canBeUsedToMatch": true,
+                "type": "array",
+                "removed": false
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": true
+          },
+          "mode": "each",
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        },
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.3,
+        "position": [
+          4720,
+          1136
+        ],
+        "id": "e94d056f-426f-4980-9469-d3f6e1961c12",
+        "name": "Call 'Intercom - Auto Close Conversations'"
+      },
+      {
+        "parameters": {
+          "content": "## Close Ticket \nThe final step triggers the \"Ticket Closer\" n8n workflow, which closes any related duplicate tickets to prevent duplicate handling."
+        },
+        "type": "n8n-nodes-base.stickyNote",
+        "position": [
+          4896,
+          1136
+        ],
+        "typeVersion": 1,
+        "id": "8a723763-a7e1-441f-bb94-0d6ade542f21",
+        "name": "Sticky Note1"
+      },
+      {
+        "parameters": {
+          "operation": "append",
+          "documentId": {
+            "__rl": true,
+            "value": "1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8",
+            "mode": "list",
+            "cachedResultName": "Intercom Duplicate Conversations",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8/edit?usp=drivesdk"
+          },
+          "sheetName": {
+            "__rl": true,
+            "value": "gid=0",
+            "mode": "list",
+            "cachedResultName": "Execution History",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1S2msuA_kUtuwXm_Q-3Z18x76CAObZFxGRdtvd6tBdG8/edit#gid=0"
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "Submitted At": "={{ $('On form submission1').item.json.submittedAt }}",
+              "Start Date": "={{ $('On form submission1').item.json['Start Date'] }}",
+              "End Date": "={{ $('On form submission1').item.json['End Date'] }}",
+              "Team": "={{ $('On form submission1').item.json['Team inbox'] }}"
+            },
+            "matchingColumns": [],
+            "schema": [
+              {
+                "id": "Submitted At",
+                "displayName": "Submitted At",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "id": "Start Date",
+                "displayName": "Start Date",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "id": "End Date",
+                "displayName": "End Date",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              },
+              {
+                "id": "Team",
+                "displayName": "Team",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true,
+                "removed": false
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.googleSheets",
+        "typeVersion": 4.7,
+        "position": [
+          2400,
+          640
+        ],
+        "id": "3b38701a-e2a9-4e24-b81d-430b3eb32346",
+        "name": "Append row in sheet1",
+        "credentials": {
+          "googleSheetsOAuth2Api": {
+            "id": "tIve08ElIsrsJWeo",
+            "name": "Rohit Instawork"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "model": {
+            "__rl": true,
+            "value": "gpt-5.2",
+            "mode": "list",
+            "cachedResultName": "gpt-5.2"
+          },
+          "builtInTools": {},
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+        "typeVersion": 1.3,
+        "position": [
+          3424,
+          1328
+        ],
+        "id": "fc3306a4-70aa-465e-8b59-ce5e1371a3e1",
+        "name": "OpenAI Chat Model",
+        "credentials": {
+          "openAiApi": {
+            "id": "wQVtNcef9tIHXhVG",
+            "name": "OpenAi account 2"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 3
+            },
+            "conditions": [
+              {
+                "id": "28bd4e9f-abed-4bf0-9830-cfafdd2946d9",
+                "leftValue": "={{ $json.Email }}",
+                "rightValue": "instawork.com",
+                "operator": {
+                  "type": "string",
+                  "operation": "notEndsWith"
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.filter",
+        "typeVersion": 2.3,
+        "position": [
+          3344,
+          1104
+        ],
+        "id": "15ae4f9b-0c73-4038-9fba-fe2ff6dabfec",
+        "name": "Filter Instawork Users"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://45.132.241.139:8080/api/v1/dags/Intercom-Fetch-Open-Conversation/dagRuns",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "Authorization",
+                "value": "Basic c2NyYXBpbmdfYWRtaW46Q3liZXJ0cm9u"
+              },
+              {
+                "name": "Cookie",
+                "value": "session=9c24c591-79b5-4588-ae9e-5707399eb89e.wfNX1YOWM6u-GuDZpbDS4Pc0GZY"
+              },
+              {
+                "name": "cookie",
+                "value": "session=9c24c591-79b5-4588-ae9e-5707399eb89e.wfNX1YOWM6u-GuDZpbDS4Pc0GZY;"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={\n  \"conf\": {\n    \"start_ts\": \"{{ $json.start_time }}\",\n    \"end_ts\": \"{{ $json.end_time }}\",\n    \"team_inbox\": \"{{ $('On form submission1').item.json['Team inbox'] }}\"\n  }\n}",
+          "options": {
+            "redirect": {
+              "redirect": {}
+            }
+          }
+        },
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "position": [
+          2208,
+          640
+        ],
+        "id": "223d3fd5-3604-484f-9041-03bc3afcc171",
+        "name": "HTTP Request1"
+      }
+    ],
+    "pinData": {},
+    "connections": {
+      "Get Timestamp": {
+        "main": [
+          [
+            {
+              "node": "HTTP Request1",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Extract from File": {
+        "main": [
+          [
+            {
+              "node": "Code in JavaScript",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "On form submission1": {
+        "main": [
+          [
+            {
+              "node": "Get Timestamp",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Code in JavaScript": {
+        "main": [
+          [
+            {
+              "node": "Append row in sheet",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Clear sheet": {
+        "main": [
+          [
+            {
+              "node": "Clear AISheet",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Append row in sheet": {
+        "main": [
+          [
+            {
+              "node": "Filter Instawork Users",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Structured Output Parser": {
+        "ai_outputParser": [
+          [
+            {
+              "node": "Duplicate Records Analyzer",
+              "type": "ai_outputParser",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "HTTP Request": {
+        "ai_tool": [
+          [
+            {
+              "node": "Duplicate Records Analyzer",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Duplicate Records Analyzer": {
+        "main": [
+          [
+            {
+              "node": "Loop Over Items",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Loop Over Items": {
+        "main": [
+          [
+            {
+              "node": "Exit",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Set Loop Data",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Set Loop Data": {
+        "main": [
+          [
+            {
+              "node": "Append MergeSheet",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Clear MergeSheet": {
+        "main": [
+          [
+            {
+              "node": "Extract from File",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Clear AISheet": {
+        "main": [
+          [
+            {
+              "node": "Clear MergeSheet",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Append MergeSheet": {
+        "main": [
+          [
+            {
+              "node": "Append AISheet",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Append AISheet": {
+        "main": [
+          [
+            {
+              "node": "Call 'Intercom - Auto Close Conversations'",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Clear sheet",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Call 'Intercom - Auto Close Conversations'": {
+        "main": [
+          [
+            {
+              "node": "Loop Over Items",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI Chat Model": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Duplicate Records Analyzer",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Filter Instawork Users": {
+        "main": [
+          [
+            {
+              "node": "Duplicate Records Analyzer",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Append row in sheet1": {
+        "main": [
+          []
+        ]
+      },
+      "HTTP Request1": {
+        "main": [
+          [
+            {
+              "node": "Append row in sheet1",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "active": true,
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "versionId": "d88d7509-289e-4446-8670-688a185188a6",
+    "meta": {
+      "templateCredsSetupCompleted": true,
+      "instanceId": "5af3afb38f8674a00c025a9c92d12ea4b38dfe8e9127a5a712d25099414396a2"
+    },
+    "id": "9beyqWSVWYO2U0xN",
+    "tags": []
+  }

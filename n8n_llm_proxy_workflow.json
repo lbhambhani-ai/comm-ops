@@ -1,0 +1,391 @@
+{
+  "name": "Intercom Duplicate Legal Analyzer - LLM Proxy",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "intercom-duplicate-legal-llm-proxy",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        220,
+        300
+      ],
+      "id": "0fba7984-e356-4522-b3b8-61c01953b38d",
+      "name": "LLM Proxy Webhook",
+      "webhookId": "intercom-duplicate-legal-llm-proxy"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "e4d80362-8cc2-4e02-953b-cd14ba5386d9",
+              "leftValue": "={{ $json.headers?.authorization || $json.headers?.Authorization || '' }}",
+              "rightValue": "={{ 'Bearer ' + ($env.N8N_LLM_WEBHOOK_TOKEN || 'REPLACE_WITH_PROXY_TOKEN') }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        300
+      ],
+      "id": "bc84b5e2-aeb4-40f3-a974-27d107b17db4",
+      "name": "Check Proxy Token"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"error\": \"Unauthorized\"\n}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        740,
+        480
+      ],
+      "id": "b01028e7-d72b-4c68-bd68-0af4a67183bb",
+      "name": "Unauthorized"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "30cbce07-2260-4f84-88e4-668b7336be34",
+                    "leftValue": "={{ $json.body?.task || $json.task }}",
+                    "rightValue": "duplicate_verification",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "duplicate"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "af95ea74-f73d-408d-8cb0-301e9ea75385",
+                    "leftValue": "={{ $json.body?.task || $json.task }}",
+                    "rightValue": "legal_threat_confirmation",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "legal"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.3,
+      "position": [
+        740,
+        240
+      ],
+      "id": "64f1fa6b-0733-424f-bd12-dd57b9e4250b",
+      "name": "Route Task"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json.body || $json) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You verify whether two Intercom support conversations from the same user are true duplicates. Company context: Instawork connects businesses with hourly workers. Conversations can involve shifts, jobs, invoices, payments, account access, cancellations, no-shows, billing, or app problems. Be conservative. Do NOT mark duplicate if shift ID, job ID, invoice number, payment reference, worksite, worker, date, or material facts differ. Return JSON only with keys: is_duplicate boolean, confidence number from 0 to 1, reason string."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        1040,
+        80
+      ],
+      "id": "550bf722-a775-47e2-9b5b-26ae7ee4b25a",
+      "name": "Duplicate Verification Agent"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"is_duplicate\": true,\n  \"confidence\": 0.91,\n  \"reason\": \"Same user, same shift/payment issue, no conflicting reference.\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1190,
+        280
+      ],
+      "id": "cfcf136c-0adf-44eb-9ab2-282a6f930258",
+      "name": "Duplicate Output Parser"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json.body || $json) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Classify whether this Intercom customer message contains a legal threat or regulatory escalation. Flag lawyer, attorney, lawsuit, sue, court, class action, legal action, EEOC, DOL, OSHA, NLRB, labor board, labor commissioner, attorney general, wage theft, unpaid wages, minimum wage, overtime violation, misclassification, discrimination, harassment, retaliation, hostile work environment, ADA, Title VII, BBB, media, news, Yelp, social media escalation, viral post threats. Return JSON only with keys: is_legal_threat boolean, threat_type string, severity one of low/medium/high, excerpt string, confidence number from 0 to 1."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        1040,
+        420
+      ],
+      "id": "e848a6dd-c5a3-4a2d-bdbf-c6a837a3df98",
+      "name": "Legal Threat Agent"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"is_legal_threat\": true,\n  \"threat_type\": \"legal_action\",\n  \"severity\": \"high\",\n  \"excerpt\": \"I will contact my attorney and file a lawsuit\",\n  \"confidence\": 0.91\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1190,
+        620
+      ],
+      "id": "3460eebb-b7bb-4676-b27a-848852177ad2",
+      "name": "Legal Output Parser"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5.2",
+          "mode": "list",
+          "cachedResultName": "gpt-5.2"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        980,
+        280
+      ],
+      "id": "13018e4f-6a65-4356-9ace-c79b76c1d6d1",
+      "name": "Enterprise LLM",
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_ENTERPRISE_LLM_CREDENTIAL_ID",
+          "name": "Enterprise OpenAI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.output || $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1440,
+        260
+      ],
+      "id": "dd0d3998-1248-4eb9-b0c0-0f0f9d4fdbab",
+      "name": "Return LLM JSON"
+    },
+    {
+      "parameters": {
+        "content": "## LLM Proxy\nThis workflow keeps the enterprise LLM credential inside n8n. Replit sends only small verification payloads here for borderline duplicate decisions and legal-threat confirmation.",
+        "height": 220,
+        "width": 420,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        20
+      ],
+      "id": "3f8546ea-03d4-4b78-a326-328c903c73dc",
+      "name": "Purpose"
+    },
+    {
+      "parameters": {
+        "content": "## Before Activating\n1. Set n8n env var `N8N_LLM_WEBHOOK_TOKEN`.\n2. Set the same value in Replit Secret `N8N_LLM_WEBHOOK_TOKEN`.\n3. Put this production webhook URL into Replit Secret `N8N_LLM_WEBHOOK_URL`.\n4. Select your enterprise LLM credential in the `Enterprise LLM` node.",
+        "height": 260,
+        "width": 430,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        640,
+        20
+      ],
+      "id": "d68b6eba-1bb2-4342-bc9c-c58b72d7f4db",
+      "name": "Activation Notes"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "LLM Proxy Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check Proxy Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Proxy Token": {
+      "main": [
+        [
+          {
+            "node": "Route Task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unauthorized",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Task": {
+      "main": [
+        [
+          {
+            "node": "Duplicate Verification Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Legal Threat Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicate Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Duplicate Verification Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Legal Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Legal Threat Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enterprise LLM": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Duplicate Verification Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Legal Threat Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicate Verification Agent": {
+      "main": [
+        [
+          {
+            "node": "Return LLM JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Legal Threat Agent": {
+      "main": [
+        [
+          {
+            "node": "Return LLM JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "fdd8fce7-1371-4fe4-b62e-ea720454db76",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

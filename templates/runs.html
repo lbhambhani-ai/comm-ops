@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Run History{% endblock %}
+{% block page_title %}Run History{% endblock %}
+{% block page_subtitle %}All pipeline executions on this VM instance{% endblock %}
+
+{% block content %}
+<div class="glass" style="border-radius:20px;overflow:hidden;">
+  <!-- Header row -->
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:24px 28px;border-bottom:1px solid rgba(255,255,255,0.06);">
+    <div style="font-size:0.78rem;color:#64748b;">
+      <span style="font-size:1.1rem;font-weight:700;color:#a5b4fc;margin-right:6px;">{{ runs|length }}</span> tracked
+    </div>
+    <a href="/" style="display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;font-size:0.8rem;font-weight:600;text-decoration:none;box-shadow:0 4px 16px rgba(99,102,241,0.35);">
+      <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+      </svg>
+      New Run
+    </a>
+  </div>
+
+  <!-- Table -->
+  <div style="overflow-x:auto;">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Submitted</th>
+          <th>Team Inbox</th>
+          <th>Status</th>
+          <th>Convos</th>
+          <th>Dup Groups</th>
+          <th>Legal Threats</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for run in runs | reverse %}
+        <tr>
+          <td>
+            <a href="/runs/{{ run.run_id }}" style="color:#a5b4fc;text-decoration:none;font-weight:500;font-size:0.83rem;">
+              {{ run.submitted_at | string | truncate(19, True, '') }}
+            </a>
+          </td>
+          <td style="color:#94a3b8;font-size:0.83rem;">{{ run.team_inbox }}</td>
+          <td>
+            <span class="pill pill-{{ run.status }}">
+              <span class="dot-{{ run.status }}"></span>
+              {{ run.status }}
+            </span>
+          </td>
+          <td style="font-weight:600;color:#e2e8f0;">{{ run.counts.conversations or '—' }}</td>
+          <td>
+            {% if run.counts.duplicate_groups %}
+            <span style="color:#fbbf24;font-weight:600;">{{ run.counts.duplicate_groups }}</span>
+            {% else %}
+            <span style="color:#334155;">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if run.counts.legal_threats %}
+            <span style="color:#f87171;font-weight:700;">{{ run.counts.legal_threats }}</span>
+            {% else %}
+            <span style="color:#334155;">—</span>
+            {% endif %}
+          </td>
+          <td style="text-align:right;padding-right:20px;">
+            <a href="/runs/{{ run.run_id }}" style="font-size:0.75rem;color:#6366f1;text-decoration:none;padding:6px 12px;border-radius:8px;border:1px solid rgba(99,102,241,0.3);transition:all 0.2s;" onmouseover="this.style.background='rgba(99,102,241,0.15)'" onmouseout="this.style.background='transparent'">
+              Details →
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" style="padding:60px;text-align:center;color:#334155;">
+            <div style="font-size:2rem;margin-bottom:12px;">📋</div>
+            <div style="font-size:0.9rem;">No runs yet. Start one from <a href="/" style="color:#6366f1;">New Run</a>.</div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}New Run{% endblock %}
+{% block page_title %}New Analysis Run{% endblock %}
+{% block page_subtitle %}Queue a duplicate detection + legal threat scan for a date range{% endblock %}
+
+{% block content %}
+<div style="display:grid;grid-template-columns:1fr 340px;gap:24px;max-width:1000px;">
+
+  <!-- Form card -->
+  <div class="glass" style="border-radius:20px;padding:32px;" x-data="{
+    start: '',
+    end: '',
+    inbox: 'All Teams - 0',
+    loading: false,
+    result: null,
+    error: null,
+    async submit() {
+      this.loading = true; this.result = null; this.error = null;
+      const toTs = (d, offset) => Math.floor(new Date(d + 'T00:00:00' + offset).getTime() / 1000);
+      const body = { start_ts: toTs(this.start, '-08:00'), end_ts: toTs(this.end, '-08:00'), team_inbox: this.inbox };
+      try {
+        const r = await fetch('/api/runs', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+        if (!r.ok) { const e = await r.json(); this.error = e.detail || 'Request failed'; }
+        else { this.result = await r.json(); }
+      } catch(e) { this.error = String(e); }
+      this.loading = false;
+    }
+  }">
+    <div style="margin-bottom:28px;">
+      <h2 style="font-size:1.1rem;font-weight:700;color:#e2e8f0;">Configure Run</h2>
+      <p style="margin-top:6px;font-size:0.83rem;color:#64748b;">Uses LA timezone midnight as day boundaries.</p>
+    </div>
+
+    <form @submit.prevent="submit" style="display:flex;flex-direction:column;gap:20px;">
+      <!-- Date row -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div>
+          <label style="display:block;font-size:0.78rem;font-weight:600;color:#94a3b8;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.06em;">Start Date</label>
+          <input x-model="start" type="date" required class="field" style="color-scheme:dark;" />
+        </div>
+        <div>
+          <label style="display:block;font-size:0.78rem;font-weight:600;color:#94a3b8;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.06em;">End Date</label>
+          <input x-model="end" type="date" required class="field" style="color-scheme:dark;" />
+        </div>
+      </div>
+
+      <!-- Team inbox -->
+      <div>
+        <label style="display:block;font-size:0.78rem;font-weight:600;color:#94a3b8;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.06em;">Team Inbox</label>
+        <select x-model="inbox" class="field">
+          {% for option in team_inbox_options %}
+          <option value="{{ option.label }}">{{ option.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Submit -->
+      <button type="submit" :disabled="loading" class="btn-primary" style="padding:14px 24px;border-radius:12px;color:#fff;font-weight:700;font-size:0.9rem;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;">
+        <span x-show="!loading">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" style="display:inline;vertical-align:middle;margin-right:4px;">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z"/>
+          </svg>
+          Queue Analysis
+        </span>
+        <span x-show="loading" style="display:flex;align-items:center;gap:8px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite;">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/>
+          </svg>
+          Queuing...
+        </span>
+      </button>
+    </form>
+
+    <!-- Result -->
+    <div x-show="result" x-transition style="margin-top:20px;padding:16px;border-radius:14px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);">
+      <div style="font-size:0.8rem;font-weight:700;color:#34d399;margin-bottom:8px;">Run queued successfully!</div>
+      <div style="font-size:0.75rem;color:#6ee7b7;font-family:monospace;word-break:break-all;" x-text="'Run ID: ' + (result && result.run_id)"></div>
+      <a href="/runs" style="display:inline-block;margin-top:12px;font-size:0.78rem;color:#6ee7b7;text-decoration:none;border-bottom:1px solid rgba(110,231,183,0.3);">Watch in Run History →</a>
+    </div>
+    <div x-show="error" x-transition style="margin-top:20px;padding:16px;border-radius:14px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.25);">
+      <div style="font-size:0.8rem;font-weight:700;color:#f87171;margin-bottom:4px;">Run failed</div>
+      <div style="font-size:0.75rem;color:#fca5a5;" x-text="error"></div>
+    </div>
+  </div>
+
+  <!-- Info sidebar -->
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    <!-- Guardrails -->
+    <div class="glass" style="border-radius:20px;padding:24px;">
+      <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#6366f1;margin-bottom:16px;">Guardrails</div>
+      {% set guardrails = [
+        ('✓', '#34d399', 'Auto-close at ≥0.90 confidence'),
+        ('✓', '#34d399', 'Legal threats block auto-close'),
+        ('✓', '#34d399', 'Internal @instawork.com skipped'),
+        ('✓', '#34d399', 'Batch writes to Google Sheets'),
+        ('✓', '#34d399', 'LLM runs inside n8n (enterprise key)'),
+      ] %}
+      {% for icon, color, text in guardrails %}
+      <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.04);">
+        <span style="font-size:0.7rem;font-weight:700;color:{{ color }};">{{ icon }}</span>
+        <span style="font-size:0.82rem;color:#94a3b8;">{{ text }}</span>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Stats -->
+    <div class="glass" style="border-radius:20px;padding:24px;">
+      <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#8b5cf6;margin-bottom:16px;">All-Time Runs</div>
+      {% set total = runs | length %}
+      {% set success = runs | selectattr('status','eq','done') | list | length %}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div style="background:rgba(99,102,241,0.1);border:1px solid rgba(99,102,241,0.2);border-radius:12px;padding:14px;text-align:center;">
+          <div style="font-size:1.6rem;font-weight:800;color:#a5b4fc;">{{ total }}</div>
+          <div style="font-size:0.65rem;color:#475569;margin-top:2px;text-transform:uppercase;letter-spacing:0.08em;">Total</div>
+        </div>
+        <div style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);border-radius:12px;padding:14px;text-align:center;">
+          <div style="font-size:1.6rem;font-weight:800;color:#34d399;">{{ success }}</div>
+          <div style="font-size:0.65rem;color:#475569;margin-top:2px;text-transform:uppercase;letter-spacing:0.08em;">Done</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>@keyframes spin { to { transform: rotate(360deg); } }</style>
+{% endblock %}

@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+httpx
+numpy
+gspread
+google-auth
+tenacity
+pydantic
+jinja2
+sse-starlette
+python-multipart
+itsdangerous
+pytest

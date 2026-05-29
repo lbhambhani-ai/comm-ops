@@ -1,0 +1,379 @@
+{
+  "name": "Intercom Duplicate Legal Analyzer - Replit Trigger",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Intercom Duplicate + Legal Threat Analyzer",
+        "formDescription": "Submit a date range and team inbox. This triggers the Replit analyzer, which detects duplicate tickets, legal threats, writes results to Google Sheets, and auto-closes safe high-confidence duplicates.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Start Date",
+              "fieldType": "date",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "End Date",
+              "fieldType": "date",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Team inbox",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Pro Payments - 5170811"
+                  },
+                  {
+                    "option": "Account Profile - 9950709"
+                  },
+                  {
+                    "option": "Pre-booking - 9950715"
+                  },
+                  {
+                    "option": "Post-Booking - 9950726"
+                  },
+                  {
+                    "option": "Post-Shift - 10070726"
+                  },
+                  {
+                    "option": "App Issues - 9950735"
+                  },
+                  {
+                    "option": "User Access - 9950727"
+                  },
+                  {
+                    "option": "Misc - 9950736"
+                  },
+                  {
+                    "option": "All Teams - 0"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        240,
+        300
+      ],
+      "id": "0a442ed0-e1e4-47b2-b36a-1de694e629e1",
+      "name": "On form submission",
+      "webhookId": "intercom-duplicate-legal-replit-trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "function getLAStartOfDayTimestamp(dateStr) {\n  const [year, month, day] = dateStr.split('-').map(Number);\n  const utcMidnight = new Date(Date.UTC(year, month - 1, day, 0, 0, 0));\n  const laParts = new Intl.DateTimeFormat('en-US', {\n    timeZone: 'America/Los_Angeles',\n    year: 'numeric',\n    month: '2-digit',\n    day: '2-digit',\n    hour: '2-digit',\n    minute: '2-digit',\n    second: '2-digit',\n    hour12: false,\n  }).formatToParts(utcMidnight);\n  const get = (type) => Number(laParts.find((part) => part.type === type).value);\n  const laDateAsUtc = new Date(Date.UTC(get('year'), get('month') - 1, get('day'), 0, 0, 0));\n  return Math.floor(laDateAsUtc.getTime() / 1000);\n}\n\nconst form = $input.first().json;\nconst startTs = getLAStartOfDayTimestamp(form['Start Date']);\nconst endTs = getLAStartOfDayTimestamp(form['End Date']);\n\nreturn {\n  start_ts: startTs,\n  end_ts: endTs,\n  team_inbox: form['Team inbox'],\n  start_date: form['Start Date'],\n  end_date: form['End Date'],\n  submitted_at: form.submittedAt || new Date().toISOString(),\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ],
+      "id": "9e3142ef-2797-4dc0-bbd0-448ad4b40ba6",
+      "name": "Prepare Replit Run Payload"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-REPLIT-RESERVED-VM-DOMAIN.replit.app/api/runs",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + ($env.REPLIT_RUN_TOKEN || 'REPLACE_WITH_REPLIT_AUTH_TOKEN') }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"start_ts\": {{ $json.start_ts }},\n  \"end_ts\": {{ $json.end_ts }},\n  \"team_inbox\": \"{{ $json.team_inbox }}\",\n  \"submitted_at\": \"{{ $json.submitted_at }}\"\n}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        760,
+        300
+      ],
+      "id": "ce5f11a0-c50d-4820-9852-e7b24ec368a4",
+      "name": "Trigger Replit Analyzer"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fe7b5f51-f291-48f6-80b0-958aaf0aa9fd",
+              "name": "submitted_at",
+              "value": "={{ $('Prepare Replit Run Payload').item.json.submitted_at }}",
+              "type": "string"
+            },
+            {
+              "id": "759e0f98-cee9-48f1-80fe-6cdd2471ab32",
+              "name": "start_date",
+              "value": "={{ $('Prepare Replit Run Payload').item.json.start_date }}",
+              "type": "string"
+            },
+            {
+              "id": "7d30f619-568b-458d-b80d-57185f458e73",
+              "name": "end_date",
+              "value": "={{ $('Prepare Replit Run Payload').item.json.end_date }}",
+              "type": "string"
+            },
+            {
+              "id": "c8cc8698-fd21-4a6f-876d-71e42b22ea1d",
+              "name": "team_inbox",
+              "value": "={{ $('Prepare Replit Run Payload').item.json.team_inbox }}",
+              "type": "string"
+            },
+            {
+              "id": "7465bb90-9918-4cae-862e-cd83b5e318ed",
+              "name": "run_id",
+              "value": "={{ $json.run_id }}",
+              "type": "string"
+            },
+            {
+              "id": "c836c722-244a-4d64-9f83-27081e857a22",
+              "name": "trigger_status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "9e4a32e1-38d1-49f1-a976-cfc103fc406d",
+              "name": "dashboard_url",
+              "value": "https://YOUR-REPLIT-RESERVED-VM-DOMAIN.replit.app/runs/{{ $json.run_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1020,
+        300
+      ],
+      "id": "f8489b09-c5ad-4588-8188-9d45650ce507",
+      "name": "Format Execution Log Row"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1f5XWorsoAIx8KQbVtxx52-PaRyuXMCBqPDTtw4YXEpU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Execution History",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Submitted At": "={{ $json.submitted_at }}",
+            "Start Date": "={{ $json.start_date }}",
+            "End Date": "={{ $json.end_date }}",
+            "Team": "={{ $json.team_inbox }}",
+            "Run ID": "={{ $json.run_id }}",
+            "Trigger Status": "={{ $json.trigger_status }}",
+            "Dashboard URL": "={{ $json.dashboard_url }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Submitted At",
+              "displayName": "Submitted At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Start Date",
+              "displayName": "Start Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "End Date",
+              "displayName": "End Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Team",
+              "displayName": "Team",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Run ID",
+              "displayName": "Run ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Trigger Status",
+              "displayName": "Trigger Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Dashboard URL",
+              "displayName": "Dashboard URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1280,
+        300
+      ],
+      "id": "4019a74c-e033-413e-a9ef-c1e662df1d6d",
+      "name": "Append Execution History",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_LB_W2_I9_SHEET_CREDENTIAL_ID",
+          "name": "LB W2 I9 Sheet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Entry Point\nSubmit a date range and team inbox. n8n only triggers the Replit Reserved VM service and logs the returned run_id. The Replit app handles Intercom fetching, duplicate analysis, legal-threat detection, Sheets writes, and safe auto-close.",
+        "height": 220,
+        "width": 380,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        20
+      ],
+      "id": "74485b78-61a2-4c39-932d-5c343a01d7d1",
+      "name": "Workflow Purpose"
+    },
+    {
+      "parameters": {
+        "content": "## Replace These Before Activating\n1. In `Trigger Replit Analyzer`, replace `YOUR-REPLIT-RESERVED-VM-DOMAIN` with your deployed Replit domain.\n2. Set n8n env var `REPLIT_RUN_TOKEN` to match Replit secret `AUTH_TOKEN`. Do not hardcode the token in this workflow export.\n3. In `Append Execution History`, select credential `LB W2 I9 Sheet` if n8n does not auto-resolve it.\n4. Make sure the sheet has columns: Submitted At, Start Date, End Date, Team, Run ID, Trigger Status, Dashboard URL.",
+        "height": 260,
+        "width": 460,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        20
+      ],
+      "id": "99da4a58-750d-4a85-a74f-c41261a35bcc",
+      "name": "Activation Notes"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Prepare Replit Run Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Replit Run Payload": {
+      "main": [
+        [
+          {
+            "node": "Trigger Replit Analyzer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger Replit Analyzer": {
+      "main": [
+        [
+          {
+            "node": "Format Execution Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Execution Log Row": {
+      "main": [
+        [
+          {
+            "node": "Append Execution History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "f2f8e34a-38f5-4d8c-9ed5-420b7a2d6d77",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
